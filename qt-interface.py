@@ -1,16 +1,43 @@
+# Version 0.1.2
+
 import os
 import sys
 from os import walk
 from os.path import join as join_path
 from threading import *
 
-from PyQt5 import QtCore
-from PyQt5.QtCore import QSize, Qt, QRect, QPoint
-from PyQt5.QtGui import QPixmap, QFontDatabase, QFont, QCursor, QPainter, QColor, QBrush, QResizeEvent
+from PyQt5.QtCore import QSize, Qt, QRect, QPoint, QFile, QTextStream, pyqtSignal, QObject
+from PyQt5.QtGui import QPixmap, QImage, QIcon, QFontDatabase, QFont, QCursor, QPainter, QColor, QBrush, QResizeEvent
 from PyQt5.QtWidgets import QApplication, QLabel, QWidget, QPushButton, QVBoxLayout, QSizePolicy, QLayout, QScrollArea,\
     QFileDialog, QHBoxLayout, QCheckBox, QMessageBox
+    
+from PIL import Image
+try:
+    from pillow_heif import register_heif_opener
+    register_heif_opener()
+except Exception as e:
+    pass
 
 import font_resources_rc
+
+
+class WorkerSignals(QObject):
+    processing_finished = pyqtSignal(str) 
+    
+    
+class Pixmap(QPixmap):
+    def __init__(self, fname):
+        super().__init__()
+        pil_img = Image.open(fname).convert("RGBA")
+        data = pil_img.tobytes("raw", "RGBA")
+        qimage = QImage(
+            data,
+            pil_img.width,
+            pil_img.height,
+            pil_img.width * 4,
+            QImage.Format_RGBA8888
+        )
+        self.convertFromImage(qimage.copy())
 
 
 class FlowLayout(QLayout):
@@ -123,14 +150,15 @@ class App(QWidget):
         self.font = QFont(font)
 
         # init styles
-        file = QtCore.QFile("qt.qss")
-        file.open(QtCore.QFile.ReadOnly | QtCore.QFile.Text)
-        stream = QtCore.QTextStream(file)
+        file = QFile("qt.qss")
+        file.open(QFile.ReadOnly | QFile.Text)
+        stream = QTextStream(file)
         self.setStyleSheet(stream.readAll())
 
         # configuring main
         self.setObjectName("main")
         self.setWindowTitle("Image Utility")
+        self.setWindowIcon(QIcon("icon.png"))
         self.main = QVBoxLayout(self)
 
         # first screen
@@ -140,8 +168,7 @@ class App(QWidget):
 
         self.logoLabel = QLabel()
         self.logoLabel.setObjectName("logo")
-        self.logo = QPixmap()
-        self.logo.load("robotix.png")
+        self.logo = Pixmap("robotix.png")
         self.logo = self.logo.scaled(900, 160, aspectRatioMode=Qt.KeepAspectRatio)
         self.logoLabel.setPixmap(self.logo)
         self.first_screen_layout.addWidget(self.logoLabel, alignment=Qt.AlignHCenter | Qt.AlignBottom)
@@ -239,12 +266,19 @@ class App(QWidget):
         self.processing_screen.show()
         self.job(dir_name)
 
-    @thread
     def job(self, dir_name):
+        self.signals = WorkerSignals()
+        self.signals.processing_finished.connect(self.after_job)
         self.find_similary(dir_name)
+            
+            
+    def after_job(self, result):
         self.processing_screen.hide()
         self.images_screen.show()
-        self.show_group(0)
+        if self.show_group(0) == -1:
+            self.images_screen.hide()
+            self.first_screen.show()
+            
 
     def show_group(self, group):
         for i in reversed(range(self.toggle_group_btn_container_layout.count())):
@@ -253,12 +287,15 @@ class App(QWidget):
             self.flowLayout.removeWidget(i[0])
         self.images = []
         self.imageItems = []
+        
+        if len(self.similar_images.keys()) == 0:
+            return -1
 
         if group > 0:
             self.toggle_group_btn_container_layout.addWidget(self.previous_group_btn, alignment=Qt.AlignLeft)
             self.previous_group_btn.setEnabled(False)
 
-        if group < len(self.similar_images) - 1:
+        if group < len(self.similar_images.keys()) - 1:
             self.toggle_group_btn_container_layout.addWidget(self.next_group_btn, alignment=Qt.AlignRight)
             self.next_group_btn.setEnabled(False)
         else:
@@ -266,7 +303,7 @@ class App(QWidget):
             self.delete_selected_btn.setEnabled(False)
 
         self.group = group
-        self.group_num_lbl.setText(f'Группа {group + 1} из {len(self.similar_images)}')
+        self.group_num_lbl.setText(f'Группа {group + 1} из {len(self.similar_images.keys())}')
         print(f'\ngroup №{group}')
         group = self.similar_images[list(self.similar_images.keys())[group]]
         print(group)
@@ -277,15 +314,15 @@ class App(QWidget):
             self.imageItems[i].append(QVBoxLayout(self.imageItems[i][0]))
 
             radius = 15
-            pixmap = QPixmap()
-            pixmap.load(group[j])
+            
+            pixmap = Pixmap(group[j])
             pixmap = pixmap.scaled(900, 300, aspectRatioMode=Qt.KeepAspectRatio)
             rounded = QPixmap(pixmap.size())
             rounded.fill(QColor("transparent"))
             painter = QPainter(rounded)
             painter.setRenderHint(QPainter.Antialiasing)
             painter.setBrush(QBrush(pixmap))
-            painter.setPen(QtCore.Qt.NoPen)
+            painter.setPen(Qt.NoPen)
             painter.drawRoundedRect(pixmap.rect(), radius, radius)
             self.images.append(rounded)
 
@@ -321,13 +358,14 @@ class App(QWidget):
         for i in reversed(range(self.toggle_group_btn_container_layout.count())):
             self.toggle_group_btn_container_layout.itemAt(i).widget().setEnabled(True)
         self.update()
+        return 0
 
     def click_on_image(self, f_name, i, event):
         if event.button() == Qt.LeftButton:
             self.imageItems[i][3].toggle()
         elif event.button() == Qt.RightButton:
             print(self.main.geometry())
-            self.main_image = QPixmap(f_name)
+            self.main_image = Pixmap(f_name)
             self.main_image_lbl_container.show()
             self.main_image_lbl_container.raise_()
             self.main_image_close.raise_()
@@ -367,7 +405,7 @@ class App(QWidget):
                     ((y1 != y and x1 != x) or
                      (y1 == y and x1 < x) or
                      (y1 < y and x1 == x)):
-                self.main_image = QPixmap(self.main_image_name).scaled(min(self.main_image_lbl_container.width() - 20, self.main_image_size[0]),
+                self.main_image = Pixmap(self.main_image_name).scaled(min(self.main_image_lbl_container.width() - 20, self.main_image_size[0]),
                                                                        min(self.main_image_lbl_container.height() - 20, self.main_image_size[1]),
                                                                        aspectRatioMode=Qt.KeepAspectRatio)
                 self.main_image_last_size = [self.main_image.width(), self.main_image.height()]
@@ -382,32 +420,39 @@ class App(QWidget):
             self.imageItems[i][4].setStyleSheet('background: #00ffffff; border-radius: 15px;')
         print(self.images_to_be_removed)
 
+    @thread
     def find_similary(self, directory):
         import numpy as np
-        from keras.applications.vgg16 import VGG16
-        from keras.applications.vgg16 import preprocess_input
-        from keras.models import Model
-        from keras.preprocessing import image
-        from sklearn.neighbors import NearestNeighbors
-        bm = VGG16(weights='imagenet')
-        model = Model(inputs=bm.input, outputs=bm.get_layer('fc1').output)
+        model = None
 
         vectors = []
         filenames = []
         for parent, dirs, files in walk(directory):
             for file in files:
-                if file.split('.')[-1].lower() not in ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'pict', 'ico', 'svg']:
+                if file.split('.')[-1].lower() not in ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'pict', 'ico', 'svg', 'heic']:
                     continue
+                
+                if model == None:
+                    from keras.applications.vgg16 import VGG16
+                    from keras.applications.vgg16 import preprocess_input
+                    from keras.models import Model
+                    from keras.preprocessing import image
+                    from sklearn.neighbors import NearestNeighbors
+                    
+                    bm = VGG16(weights='imagenet')
+                    model = Model(inputs=bm.input, outputs=bm.get_layer('fc1').output)
+                
                 img = image.load_img(join_path(parent, file), target_size=(224, 224))  # чтение из файла
                 x = image.img_to_array(img)  # сырое изображения в вектор
                 x = np.expand_dims(x, axis=0)  # превращаем в вектор-строку (2-dims)
                 x = preprocess_input(x)  # библиотечная подготовка изображения
                 vectors.append(model.predict(x).ravel())
                 filenames.append(join_path(parent, file))
-                print('progress... I`m in ' + parent + file)
+                print('progress... I`m in ' + parent + "/" + file + '\nPictures preprocessed: ' + str(len(vectors)))
 
         if len(vectors) == 0:
-            self.similar_images = []
+            self.similar_images = {}
+            self.signals.processing_finished.emit("Empty")
             return
 
         knn = NearestNeighbors(metric='cosine', algorithm='brute')
@@ -419,6 +464,7 @@ class App(QWidget):
             if filenames[i] not in already_in_dict:
                 self.similar_images[filenames[i]] = [filenames[indices[i][j]] for j in range(len(indices[i]))]
                 already_in_dict = list(set(already_in_dict + self.similar_images[filenames[i]]))
+        self.signals.processing_finished.emit("Success")
 
     def delete_selected(self):
         dlg = QMessageBox()
