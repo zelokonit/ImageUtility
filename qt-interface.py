@@ -158,7 +158,7 @@ class App(QWidget):
         # configuring main
         self.setObjectName("main")
         self.setWindowTitle("Image Utility")
-        self.setWindowIcon(QIcon("icon.png"))
+        self.setWindowIcon(QIcon("icon.ico"))
         self.main = QVBoxLayout(self)
 
         # first screen

@@ -1,0 +1,132 @@
+name: Build Windows EXE with Nuitka
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag (e.g., v1.0.0) — leave blank to skip creating a Release'
+        required: true
+        default: ''
+        type: string
+      publish:
+        description: 'Publish to releases'
+        required: true
+        default: false
+        type: bool
+
+        
+permissions:
+  contents: write
+
+
+jobs:
+  build-win:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Compile with Nuitka
+        uses: Nuitka/Nuitka-Action@main
+        with:
+          nuitka-version: main
+          script-name: qt-interface.py
+          mode: onefile
+          # Optional: uncomment and adjust for GUI apps (e.g., PyQt5, PySide6, tk-inter)
+          enable-plugins: pyqt5
+          windows-console-mode: disable
+          windows-icon-from-ico: icon.ico
+          nofollow-import-to: | 
+            *.tests 
+            *.test 
+            tensorflow.python.tools 
+            tensorflow.lite
+          include-package: pillow_heif
+
+      - name: Upload EXE Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ImageUtility-${{ github.event.inputs.release_tag }}
+          path: build/*.exe
+          
+      - name: Publish to GitHub Releases
+        if: github.event.inputs.publish
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.release_tag }}
+          name: Release ${{ github.event.inputs.release_tag }}
+          generate_release_notes: true
+          files: |
+            build/*.exe
+
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install Linux system dependencies for Nuitka & PyQt5
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y patchelf ccache libfuse2 libgl1 libxkbcommon-x11-0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-xinerama0
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Compile Linux binary with Nuitka
+        uses: Nuitka/Nuitka-Action@main
+        with:
+          nuitka-version: main
+          script-name: qt-interface.py
+          mode: onefile
+          enable-plugins: pyqt5
+          linux-icon: icon.ico
+          include-data-files: icon.ico=icon.ico
+          nofollow-import-to: |
+            *.tests
+            *.test
+            tensorflow.python.tools
+            tensorflow.lite
+          include-package: pillow_heif
+
+      - name: Package Linux output
+        run: |
+          mv build/*.bin build/app-linux.bin
+          chmod +x build/app-linux.bin
+
+      - name: Upload Linux Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ImageUtility-linux-${{ github.event.inputs.build_mode }}
+          path: |
+            build/app-linux.bin
+
+      - name: Publish Linux to GitHub Releases
+        if: github.event.inputs.publish
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.release_tag }}
+          name: Release ${{ github.event.inputs.release_tag }}
+          generate_release_notes: true
+          files: |
+            build/app-linux.bin

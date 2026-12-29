@@ -1,0 +1,6 @@
+thread6
+PyQt5
+Pillow
+pillow-heif
+tensorflow
+scikit-learn
