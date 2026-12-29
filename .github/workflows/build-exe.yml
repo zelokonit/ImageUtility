@@ -44,32 +44,34 @@ jobs:
           nuitka-version: main
           script-name: qt-interface.py
           mode: onefile
-          # Optional: uncomment and adjust for GUI apps (e.g., PyQt5, PySide6, tk-inter)
           enable-plugins: pyqt5
           windows-console-mode: disable
           windows-icon-from-ico: icon.ico
           nofollow-import-to: | 
             *.tests 
             *.test 
-            tensorflow.python.tools 
-            tensorflow.lite
           include-package: pillow_heif
+
+      - name: Rename Windows output
+        run: |
+          mv build/*.exe build/ImageUtility-windows-${{ github.event.inputs.release_tag }}.exe
+          chmod +x build/ImageUtility-windows-${{ github.event.inputs.release_tag }}.exe
 
       - name: Upload EXE Artifact
         uses: actions/upload-artifact@v4
         with:
           name: ImageUtility-${{ github.event.inputs.release_tag }}
-          path: build/*.exe
+          path: build/ImageUtility-windows-${{ github.event.inputs.release_tag }}.exe
           
       - name: Publish to GitHub Releases
-        if: github.event.inputs.publish
+        if: github.event.inputs.publish == true
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.release_tag }}
           name: Release ${{ github.event.inputs.release_tag }}
           generate_release_notes: true
           files: |
-            build/*.exe
+            build/ImageUtility-windows-${{ github.event.inputs.release_tag }}.exe
 
   build-linux:
     runs-on: ubuntu-latest
@@ -105,28 +107,26 @@ jobs:
           nofollow-import-to: |
             *.tests
             *.test
-            tensorflow.python.tools
-            tensorflow.lite
           include-package: pillow_heif
 
       - name: Package Linux output
         run: |
-          mv build/*.bin build/app-linux.bin
-          chmod +x build/app-linux.bin
+          mv build/*.bin build/ImageUtility-linux-${{ github.event.inputs.release_tag }}.bin
+          chmod +x build/ImageUtility-linux-${{ github.event.inputs.release_tag }}.bin
 
       - name: Upload Linux Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ImageUtility-linux-${{ github.event.inputs.build_mode }}
+          name: ImageUtility-linux-${{ github.event.inputs.release_tag }}
           path: |
-            build/app-linux.bin
+            build/ImageUtility-linux-${{ github.event.inputs.release_tag }}.bin
 
       - name: Publish Linux to GitHub Releases
-        if: github.event.inputs.publish
+        if: github.event.inputs.publish == true
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.release_tag }}
           name: Release ${{ github.event.inputs.release_tag }}
           generate_release_notes: true
           files: |
-            build/app-linux.bin
+            build/ImageUtility-linux-${{ github.event.inputs.release_tag }}.bin
