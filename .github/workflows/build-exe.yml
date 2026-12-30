@@ -12,7 +12,15 @@ on:
         description: 'Publish to releases'
         required: true
         default: false
-        type: bool
+        type: boolean
+      build_mode:
+        description: 'Build mode'
+        required: true
+        default: 'onefile'
+        type: choice
+        options:
+          - onefile
+          - standalone
 
         
 permissions:
@@ -37,13 +45,28 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
+          
+      - name: Patch TensorFlow tf_export for Nuitka compatibility
+        shell: python
+        run: |
+          import tensorflow.python.util.tf_export as mod
+          path = mod.__file__
+          with open(path, "r", encoding="utf-8") as f:
+              code = f.read()
+          old = "setattr(func, '_tf_api_names', api_names)"
+          new = "try:\n        setattr(func, '_tf_api_names', api_names)\n      except AttributeError:\n        pass"
+          assert old in code, "Target line not found in tf_export.py"
+          code = code.replace(old, new)
+          with open(path, "w", encoding="utf-8") as f:
+              f.write(code)
+          print("Successfully patched:", path)
 
       - name: Compile with Nuitka
         uses: Nuitka/Nuitka-Action@main
         with:
           nuitka-version: main
           script-name: qt-interface.py
-          mode: onefile
+          mode: ${{ github.event.inputs.build_mode }}
           enable-plugins: pyqt5
           windows-console-mode: disable
           windows-icon-from-ico: icon.ico
@@ -51,20 +74,26 @@ jobs:
             *.tests 
             *.test 
           include-package: pillow_heif
-
-      - name: Rename Windows output
+          
+      - name: Package Windows output
+        shell: pwsh
         run: |
-          mv build/*.exe build/ImageUtility-windows-${{ github.event.inputs.release_tag }}.exe
-          chmod +x build/ImageUtility-windows-${{ github.event.inputs.release_tag }}.exe
+          if ("${{ github.event.inputs.build_mode }}" -eq "standalone") {
+            Compress-Archive -Path "build/*.dist/*" -DestinationPath "build/ImageUtility-windows-${{ github.event.inputs.release_tag }}-standalone.zip"
+          } else {
+            Move-Item -Path "build/*.exe" -Destination "build/ImageUtility-windows-${{ github.event.inputs.release_tag }}.exe"
+          }
 
       - name: Upload EXE Artifact
         uses: actions/upload-artifact@v4
         with:
           name: ImageUtility-${{ github.event.inputs.release_tag }}
-          path: build/ImageUtility-windows-${{ github.event.inputs.release_tag }}.exe
+          path: |
+            build/ImageUtility-windows-${{ github.event.inputs.release_tag }}.exe
+            build/ImageUtility-windows-${{ github.event.inputs.release_tag }}-standalone.zip
           
       - name: Publish to GitHub Releases
-        if: github.event.inputs.publish == true
+        if: ${{ github.event.inputs.publish }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.release_tag }}
@@ -72,6 +101,7 @@ jobs:
           generate_release_notes: true
           files: |
             build/ImageUtility-windows-${{ github.event.inputs.release_tag }}.exe
+            build/ImageUtility-windows-${{ github.event.inputs.release_tag }}-standalone.zip
 
   build-linux:
     runs-on: ubuntu-latest
@@ -94,13 +124,28 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
+          
+      - name: Patch TensorFlow tf_export for Nuitka compatibility
+        shell: python
+        run: |
+          import tensorflow.python.util.tf_export as mod
+          path = mod.__file__
+          with open(path, "r", encoding="utf-8") as f:
+              code = f.read()
+          old = "setattr(func, '_tf_api_names', api_names)"
+          new = "try:\n        setattr(func, '_tf_api_names', api_names)\n      except AttributeError:\n        pass"
+          assert old in code, "Target line not found in tf_export.py"
+          code = code.replace(old, new)
+          with open(path, "w", encoding="utf-8") as f:
+              f.write(code)
+          print("Successfully patched:", path)
 
       - name: Compile Linux binary with Nuitka
         uses: Nuitka/Nuitka-Action@main
         with:
           nuitka-version: main
           script-name: qt-interface.py
-          mode: onefile
+          mode: ${{ github.event.inputs.build_mode }}
           enable-plugins: pyqt5
           linux-icon: icon.ico
           include-data-files: icon.ico=icon.ico
@@ -111,8 +156,12 @@ jobs:
 
       - name: Package Linux output
         run: |
-          mv build/*.bin build/ImageUtility-linux-${{ github.event.inputs.release_tag }}.bin
-          chmod +x build/ImageUtility-linux-${{ github.event.inputs.release_tag }}.bin
+          if [ "${{ github.event.inputs.build_mode }}" = "standalone" ]; then
+            tar -czvf build/ImageUtility-linux-${{ github.event.inputs.release_tag }}-standalone.tar.gz -C build/*.dist .
+          else
+            mv build/*.bin build/ImageUtility-linux-${{ github.event.inputs.release_tag }}.bin
+            chmod +x build/ImageUtility-linux-${{ github.event.inputs.release_tag }}.bin
+          fi
 
       - name: Upload Linux Artifact
         uses: actions/upload-artifact@v4
@@ -120,9 +169,10 @@ jobs:
           name: ImageUtility-linux-${{ github.event.inputs.release_tag }}
           path: |
             build/ImageUtility-linux-${{ github.event.inputs.release_tag }}.bin
+            build/ImageUtility-linux-${{ github.event.inputs.release_tag }}-standalone.tar.gz
 
       - name: Publish Linux to GitHub Releases
-        if: github.event.inputs.publish == true
+        if: ${{ github.event.inputs.publish }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.release_tag }}
@@ -130,3 +180,4 @@ jobs:
           generate_release_notes: true
           files: |
             build/ImageUtility-linux-${{ github.event.inputs.release_tag }}.bin
+            build/ImageUtility-linux-${{ github.event.inputs.release_tag }}-standalone.tar.gz
