@@ -49,16 +49,23 @@ jobs:
       - name: Patch TensorFlow tf_export for Nuitka compatibility
         shell: python
         run: |
-          import tensorflow.python.util.tf_export as mod
-          path = mod.__file__
+          import os, sysconfig
+
+          site_packages = sysconfig.get_paths()["purelib"]
+          path = os.path.join(site_packages, "tensorflow", "python", "util", "tf_export.py")
+
           with open(path, "r", encoding="utf-8") as f:
               code = f.read()
-          old = "setattr(func, '_tf_api_names', api_names)"
-          new = "try:\n        setattr(func, '_tf_api_names', api_names)\n      except AttributeError:\n        pass"
-          assert old in code, "Target line not found in tf_export.py"
+
+          old = "setattr(func, api_names_attr, names)"
+          new = "try:\n      setattr(func, api_names_attr, names)\n    except AttributeError:\n      pass"
+
+          assert old in code, f"Target line not found in {path}"
           code = code.replace(old, new)
+
           with open(path, "w", encoding="utf-8") as f:
               f.write(code)
+
           print("Successfully patched:", path)
 
       - name: Compile with Nuitka
@@ -128,16 +135,23 @@ jobs:
       - name: Patch TensorFlow tf_export for Nuitka compatibility
         shell: python
         run: |
-          import tensorflow.python.util.tf_export as mod
-          path = mod.__file__
+          import os, sysconfig
+
+          site_packages = sysconfig.get_paths()["purelib"]
+          path = os.path.join(site_packages, "tensorflow", "python", "util", "tf_export.py")
+
           with open(path, "r", encoding="utf-8") as f:
               code = f.read()
-          old = "setattr(func, '_tf_api_names', api_names)"
-          new = "try:\n        setattr(func, '_tf_api_names', api_names)\n      except AttributeError:\n        pass"
-          assert old in code, "Target line not found in tf_export.py"
+
+          old = "setattr(func, api_names_attr, names)"
+          new = "try:\n      setattr(func, api_names_attr, names)\n    except AttributeError:\n      pass"
+
+          assert old in code, f"Target line not found in {path}"
           code = code.replace(old, new)
+
           with open(path, "w", encoding="utf-8") as f:
               f.write(code)
+
           print("Successfully patched:", path)
 
       - name: Compile Linux binary with Nuitka
