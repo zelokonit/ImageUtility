@@ -78,8 +78,8 @@ jobs:
           windows-console-mode: disable
           windows-icon-from-ico: icon.ico
           nofollow-import-to: | 
-            *.tests 
-            *.test 
+            sklearn.tests
+            PIL.Tests
           include-package: pillow_heif
           
       - name: Package Windows output
@@ -100,14 +100,14 @@ jobs:
             build/ImageUtility-windows-${{ github.event.inputs.release_tag }}-standalone.zip
           
       - name: Publish to GitHub Releases
-        if: ${{ github.event.inputs.publish }}
+        if: ${{ inputs.publish }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.release_tag }}
           name: Release ${{ github.event.inputs.release_tag }}
           generate_release_notes: true
           files: |
-            build/ImageUtility-windows-${{ github.event.inputs.release_tag }}.exe
+            build/ImageUtility-windows-${{ github.event.inputs.release_tag }}-onefile.exe
             build/ImageUtility-windows-${{ github.event.inputs.release_tag }}-standalone.zip
 
   build-linux:
@@ -164,8 +164,8 @@ jobs:
           linux-icon: icon.ico
           include-data-files: icon.ico=icon.ico
           nofollow-import-to: |
-            *.tests
-            *.test
+            sklearn.tests
+            PIL.Tests
           include-package: pillow_heif
 
       - name: Package Linux output
@@ -173,25 +173,25 @@ jobs:
           if [ "${{ github.event.inputs.build_mode }}" = "standalone" ]; then
             tar -czvf build/ImageUtility-linux-${{ github.event.inputs.release_tag }}-standalone.tar.gz -C build/*.dist .
           else
-            mv build/*.bin build/ImageUtility-linux-${{ github.event.inputs.release_tag }}.bin
-            chmod +x build/ImageUtility-linux-${{ github.event.inputs.release_tag }}.bin
+            mv build/*.bin build/ImageUtility-linux-${{ github.event.inputs.release_tag }}-onefile.bin
+            chmod +x build/ImageUtility-linux-${{ github.event.inputs.release_tag }}-onefile.bin
           fi
 
       - name: Upload Linux Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ImageUtility-linux-${{ github.event.inputs.release_tag }}
+          name: ImageUtility-linux-${{ github.event.inputs.release_tag }}-${{ github.event.inputs.build_mode }}
           path: |
-            build/ImageUtility-linux-${{ github.event.inputs.release_tag }}.bin
+            build/ImageUtility-linux-${{ github.event.inputs.release_tag }}-onefile.bin
             build/ImageUtility-linux-${{ github.event.inputs.release_tag }}-standalone.tar.gz
 
       - name: Publish Linux to GitHub Releases
-        if: ${{ github.event.inputs.publish }}
+        if: ${{ inputs.publish }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.release_tag }}
           name: Release ${{ github.event.inputs.release_tag }}
           generate_release_notes: true
           files: |
-            build/ImageUtility-linux-${{ github.event.inputs.release_tag }}.bin
+            build/ImageUtility-linux-${{ github.event.inputs.release_tag }}-onefile.bin
             build/ImageUtility-linux-${{ github.event.inputs.release_tag }}-standalone.tar.gz
