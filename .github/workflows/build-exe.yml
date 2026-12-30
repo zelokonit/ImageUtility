@@ -81,6 +81,15 @@ jobs:
             icon.ico=icon.ico
           include-package: |
             pillow_heif
+          include-module: |
+            tensorflow.lite.python._pywrap_tensorflow_lite_metrics_wrapper
+            tensorflow.lite.python._pywrap_tensorflow_interpreter_wrapper
+            tensorflow.lite.python._pywrap_tensorflow_lite_calibration_wrapper
+            tensorflow.lite.python._pywrap_analyzer_wrapper
+            tensorflow.lite.python._pywrap_modify_model_interface
+            tensorflow.lite.python._pywrap_string_util
+            tensorflow.lite.python.format_converter_wrapper_pybind11
+            tensorflow.lite.python.pywrap_genai_ops
           
       - name: Package Windows output
         shell: pwsh
@@ -167,6 +176,15 @@ jobs:
 
           include-package: |
             pillow_heif
+          include-module: |
+            tensorflow.lite.python._pywrap_tensorflow_lite_metrics_wrapper
+            tensorflow.lite.python._pywrap_tensorflow_interpreter_wrapper
+            tensorflow.lite.python._pywrap_tensorflow_lite_calibration_wrapper
+            tensorflow.lite.python._pywrap_analyzer_wrapper
+            tensorflow.lite.python._pywrap_modify_model_interface
+            tensorflow.lite.python._pywrap_string_util
+            tensorflow.lite.python.format_converter_wrapper_pybind11
+            tensorflow.lite.python.pywrap_genai_ops
 
       - name: Package Linux output
         run: |
