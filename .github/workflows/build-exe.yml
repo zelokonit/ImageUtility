@@ -1,4 +1,4 @@
-name: Build Windows EXE with Nuitka
+name: Build binaries with Nuitka
 
 on:
   workflow_dispatch:
@@ -80,7 +80,10 @@ jobs:
           nofollow-import-to: | 
             sklearn.tests
             PIL.Tests
-          include-package: pillow_heif
+          include-package: |
+            pillow_heif
+            tensorflow.lite.python.metrics
+            tensorflow.python
           
       - name: Package Windows output
         shell: pwsh
@@ -166,7 +169,10 @@ jobs:
           nofollow-import-to: |
             sklearn.tests
             PIL.Tests
-          include-package: pillow_heif
+          include-package: |
+            pillow_heif
+            tensorflow.lite.python.metrics
+            tensorflow.python
 
       - name: Package Linux output
         run: |
