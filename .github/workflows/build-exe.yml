@@ -80,7 +80,6 @@ jobs:
           include-data-files: |
             icon.ico=icon.ico
             C:/hostedtoolcache/windows/Python/3.12.*/x64/Lib/site-packages/tensorflow/python/_pywrap_*.pyd=tensorflow/python/
-            C:/hostedtoolcache/windows/Python/3.12.*/x64/Lib/site-packages/tensorflow/lite/python/metrics/_pywrap_*.pyd=tensorflow/lite/python/metrics/
           nofollow-import-to: | 
             sklearn.tests
             PIL.Tests
@@ -172,7 +171,6 @@ jobs:
           include-data-files: |
             icon.ico=icon.ico
             /opt/hostedtoolcache/Python/3.12.*/x64/lib/python3.12/site-packages/tensorflow/python/_pywrap_*.so=tensorflow/python/
-            /opt/hostedtoolcache/Python/3.12.*/x64/lib/python3.12/site-packages/tensorflow/lite/python/metrics/_pywrap_*.so=tensorflow/lite/python/metrics/
 
           nofollow-import-to: |
             sklearn.tests
