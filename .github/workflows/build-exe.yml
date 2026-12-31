@@ -105,7 +105,7 @@ jobs:
         with:
           name: ImageUtility-${{ github.event.inputs.release_tag }}
           path: |
-            build/ImageUtility-windows-${{ github.event.inputs.release_tag }}.exe
+            build/ImageUtility-windows-${{ github.event.inputs.release_tag }}-onefile.exe
             build/ImageUtility-windows-${{ github.event.inputs.release_tag }}-standalone.zip
           
       - name: Publish to GitHub Releases

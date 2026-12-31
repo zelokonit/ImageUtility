@@ -1,8 +1,8 @@
 # Image Utility
 Image Utility is a simple Qt-based python application that groups pictures by similarity and allows user to delete duplicates. Supported image formats: jpg, jpeg, png, webp, bmp, pict, ico, svg, heic
 ## Installation
-### Option 1 - exe (for Windows/Linux+Wine)
-Download executable from the website https://imageutility.akurlaev.com/
+### Option 1 - exe/bin
+Download executable from the Releases section on GitHub or from the website https://imageutility.akurlaev.com/
 ### Option 2 - Python code
 Prerequisites:
 * Python
@@ -21,7 +21,7 @@ source .venv/bin/activate
 #### Step 3
 Install dependencies using the script
 ```bash
-./requirements.sh
+pip install -r requirements.txt
 ```
 Alternatively, install them yourself
 ```bash
